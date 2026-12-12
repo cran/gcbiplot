@@ -1,0 +1,15 @@
+bibentry(
+  bibtype = "PhdThesis",
+  title = "Biplot canónico y modelo gravitacional de comercio: regímenes comerciales y exportadores medidos con error",
+  author = person("Carlos", "Freire-Cadme"),
+  school = "Universidad de Salamanca",
+  year = "2026",
+  textVersion = "Freire-Cadme, C. (2026). Biplot canónico y modelo gravitacional de comercio: regímenes comerciales y exportadores medidos con error (Tesis doctoral). Universidad de Salamanca."
+)
+bibentry(
+  bibtype = "Manual",
+  title = "gcbiplot: Canonical Biplot for Grouped Estimates Measured with Error",
+  author = person("Carlos", "Freire-Cadme"),
+  year = "2026",
+  note = "R package version 0.1.0"
+)

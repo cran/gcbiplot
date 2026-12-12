@@ -1,0 +1,141 @@
+---
+title: "Reproducción del contraste principal de la tesis"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Reproducción del contraste principal de la tesis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6.5, fig.height = 6)
+library(gcbiplot)
+```
+
+Esta viñeta reproduce el contraste principal de la tesis doctoral *Biplot
+canónico y modelo gravitacional de comercio: regímenes comerciales y
+exportadores medidos con error* (Freire-Cadme, 2026, secciones 5.10 y 5.11):
+la igualdad de las medias de los seis regímenes comerciales en los cinco
+coeficientes gravitacionales, con la traza como estadístico principal, y la
+comparación de los 15 pares de regímenes con la corrección de Holm.
+
+## Datos
+
+`gcb_trade` contiene los coeficientes de la primera etapa de los 115
+exportadores (PPML por régimen, CEPII Gravity V202211 con flujos BACI,
+2010-2020), sus covarianzas bootstrap, la regla D6 ya aplicada y las matrices
+de desviaciones de las 199 réplicas del bootstrap de pares de cada régimen,
+que dan la covarianza conjunta de los errores dentro de cada régimen.
+
+```{r}
+data(gcb_trade)
+gcb_trade
+```
+
+## Segunda etapa
+
+La segunda etapa es determinista: la heterogeneidad $\hat T$ (estimador de
+momentos), las medias de régimen ponderadas por precisión, la métrica $W$ y la
+solución canónica.
+
+```{r}
+fit <- gcb(gcb_trade, S_vars = c("log_dist", "comlang_off"))
+round(fit$lambda, 4)                 # autovalores canónicos
+sum(fit$lambda)                      # traza: 18,579 en la tesis
+round(fit$mu, 3)                     # medias de régimen
+round(fit$stats[c("S", "S_plane")], 4)
+```
+
+Las distancias de Mahalanobis entre pares de regímenes usan la covarianza de
+las medias con los errores correlacionados dentro de cada régimen:
+
+```{r}
+round(fit$D2, 2)
+```
+
+## Bootstrap paramétrico bajo la hipótesis nula (G0)
+
+El generador G0 simula los coeficientes con la media común, la heterogeneidad
+estimada y errores con la covarianza conjunta de cada régimen, y reestima la
+segunda etapa completa en cada réplica. Con la semilla de la tesis
+(`20251025 + 17000000`; la réplica $b$ usa `set.seed(semilla + b)`), las
+1.999 réplicas son las mismas que las de la tesis.
+
+```{r}
+prueba <- gcb_test(fit, B = 1999, seed = 20251025 + 17000000)
+prueba
+```
+
+La traza tiene un p-valor de `r format(round(prueba$global[["trace"]], 3), decimal.mark = ",")`
+y el mayor autovalor de `r format(round(prueba$global[["lambda1"]], 3), decimal.mark = ",")`:
+con la regla fijada en el protocolo (traza al 5 %), la igualdad de las medias
+no se rechaza. Con la corrección de Holm difieren dos de los quince pares:
+
+```{r}
+subset(prueba$pairs, different, c(pair, D2, p, p_holm))
+```
+
+## Sensibilidad al número de fricciones
+
+Con menos fricciones se usan las mismas réplicas, quedándose con las columnas
+de las fricciones elegidas (`select_components()`), y 999 réplicas con las
+semillas de la tesis:
+
+```{r}
+k3 <- gcb_test(gcb(select_components(gcb_trade, c("log_dist", "comrelig", "fta_wto"))),
+               B = 999, seed = 20251025 + 23000000)
+k2 <- gcb_test(gcb(select_components(gcb_trade, c("log_dist", "fta_wto"))),
+               B = 999, seed = 20251025 + 23100000)
+rbind(K3 = k3$global, K2 = k2$global)
+```
+
+Con K = 3 la traza tiene p = 0,120 y con K = 2, p = 0,032, como en la tesis.
+
+## Efectos fijos importador-año comunes (análisis 21)
+
+`gcb_trade_a21` estima la primera etapa con un solo modelo para los 115
+exportadores, con efectos fijos importador-año comunes. Los errores quedan
+correlacionados entre regímenes, y el objeto lo declara con un único bloque de
+error (`error_blocks`). Las comparaciones por pares incluyen entonces la
+covarianza entre las medias de regímenes distintos.
+
+```{r}
+data(gcb_trade_a21)
+fit21 <- gcb(gcb_trade_a21)
+sum(fit21$lambda)                                    # 14,135 en la tesis
+round(max(error_correlation(gcb_trade_a21)$deff), 2) # efecto de diseño máximo: 1,64
+```
+
+El contraste de la tesis usa 9.999 réplicas (unos dos minutos):
+
+```{r, eval = FALSE}
+p21 <- gcb_test(fit21, B = 9999, seed = 20251025 + 54000000)
+p21$global
+```
+
+Da p = 0,054 para la traza, dentro del error de Monte Carlo del 0,0526 de la
+tesis (intervalo del 95 %: 0,048-0,057). Aquí no se reproducen las réplicas
+una a una. Las réplicas del bootstrap de pares son las mismas, pero en la
+ejecución original 65 de ellas se calcularon en una segunda pasada y quedaron
+al final de la lista, en un orden que no se registró. El orden no cambia
+$\Omega$, la traza ni el efecto de diseño, que coinciden exactamente; sí
+cambia qué número aleatorio multiplica a cada réplica en el generador G0.
+
+## Biplot
+
+```{r}
+plot(fit)
+```
+
+## Tiempo de cálculo
+
+La viñeta ejecuta todo el cálculo cada vez que se construye: las 1.999
+réplicas del contraste principal tardan unos 15 segundos en un equipo
+actual, y cada análisis de sensibilidad, unos 5. Para verla ya construida:
+`vignette("tesis", package = "gcbiplot")`.
+
+## Referencia
+
+Freire-Cadme, C. (2026). *Biplot canónico y modelo gravitacional de comercio:
+regímenes comerciales y exportadores medidos con error*. Tesis doctoral,
+Universidad de Salamanca.

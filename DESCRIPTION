@@ -1,0 +1,46 @@
+Package: gcbiplot
+Type: Package
+Title: Gravity Canonical Biplot for Grouped Estimates Measured with
+        Error
+Version: 0.3.0
+Authors@R: c(
+    person("Carlos", "Freire-Cadme", email = "cfreirec@unemi.edu.ec",
+           role = c("aut", "cre")),
+    person(c("M.", "Purificación"), "Galindo-Villardón", role = "ths"),
+    person(c("M.", "Purificación"), "Vicente-Galindo", role = "ths"))
+Description: Canonical (MANOVA) biplot whose individuals are estimated
+    coefficient vectors with known, heterogeneous and within-group correlated
+    measurement error, such as the exporter-specific coefficients of a
+    structural gravity model of trade (Gravity Canonical Biplot, GCB). A
+    two-level model separates true heterogeneity from estimation error; the
+    package provides a moment estimator of the heterogeneity matrix for
+    components that are not defined for every individual, precision-weighted
+    group means with their joint covariance, a null-hypothesis parametric
+    bootstrap for the trace and largest-root statistics, Holm-corrected
+    pairwise Mahalanobis comparisons, axis composition statistics, jackknife
+    influence and confidence regions for the group markers. Optional
+    first-stage helpers estimate individual gravity coefficients by Poisson
+    pseudo-maximum likelihood with high-dimensional fixed effects and their
+    pairs-bootstrap covariance. The biplot follows Gabriel (1971) <doi:10.1093/biomet/58.3.453>
+    and the estimator of the gravity model Santos Silva and Tenreyro (2006)
+    <doi:10.1162/rest.88.4.641>.
+License: GPL (>= 3)
+Encoding: UTF-8
+Language: en-US
+Depends: R (>= 4.1.0)
+Imports: stats, graphics, grDevices, utils
+Suggests: fixest (>= 0.12.0), metafor, MASS, testthat (>= 3.0.0),
+        future.apply, knitr, rmarkdown
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1
+LazyData: true
+LazyDataCompression: xz
+NeedsCompilation: no
+Packaged: 2026-11-04 16:07:12 UTC; root
+Author: Carlos Freire-Cadme [aut, cre],
+  M. Purificación Galindo-Villardón [ths],
+  M. Purificación Vicente-Galindo [ths]
+Maintainer: Carlos Freire-Cadme <cfreirec@unemi.edu.ec>
+Repository: CRAN
+Date/Publication: 2026-12-12 09:50:08 UTC

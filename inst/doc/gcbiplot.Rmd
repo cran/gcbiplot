@@ -1,0 +1,130 @@
+---
+title: "Canonical biplot of estimates measured with error"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Canonical biplot of estimates measured with error}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 5.5)
+library(gcbiplot)
+```
+
+## The problem
+
+A canonical (MANOVA) biplot compares groups of individuals and shows in which
+directions of the variable space the groups separate most. `gcbiplot`
+handles the case in which the individuals are **estimated coefficient
+vectors**: each one carries its own estimation error, the errors of the
+individuals of a group can be correlated (for example because they share fixed
+effects in a first-stage regression), and some components are not defined for
+some individuals. Ignoring these features mixes measurement error with true
+heterogeneity and makes permutation tests liberal.
+
+The package implements the procedure developed in Freire-Cadme (2026):
+
+| Step | Thesis | Function |
+|---|---|---|
+| Individual coefficients (gravity, PPML) | 3.2.1, 4.4.1 | `gravity_by_individual()` |
+| Pairs bootstrap, \(V_i\) and \(\Omega_g\) | 4.4.3, 4.4.4 | `pairs_bootstrap()` |
+| Identification rule D6 | 3.2.2 | `support_counts()`, `identify_d6()` |
+| Heterogeneity \(T\), group means, metric, canonical solution | 3.3, 3.4 | `gcb()` |
+| Null-hypothesis parametric bootstrap (G0): trace, largest root, pairs (Holm), \(S\) | 3.6 | `gcb_test()` |
+| Influence (jackknife, Procrustes) | 3.6.6 | `gcb_influence()` |
+| Regions R1-R4 for the group markers | 3.5 | `gcb_regions()` |
+| Size, power and coverage by simulation | 4.6 | `gcb_simulate_tests()`, `gcb_coverage()` |
+| Dynamic extension | 3.7 | `gravity_dynamic()`, `dynamic_test()`, `gcb_trajectory()` |
+| REML comparator | 4.8 | `gcb_reml()` |
+
+## Two-level model
+
+For individual \(i\) of group \(g(i)\),
+\[
+\hat\beta_i = \mu_{g(i)} + u_i + e_i, \qquad u_i \sim (0, T), \qquad e_i \sim (0, V_i),
+\]
+with the errors of a group having joint covariance \(\Omega_g\). The within
+metric of the canonical analysis is \(W = \hat T + \bar V\): the covariance of
+an observed individual around its group mean.
+
+## Starting from your own estimates
+
+Any set of grouped estimates can be analysed: you only need the coefficient
+matrix (with `NA` where a component is not defined), the error covariances and
+the groups. Bootstrap replicates are optional and add the within-group error
+correlation.
+
+```{r}
+data(gcb_sim)
+gcb_sim
+fit <- gcb(gcb_sim, S_vars = c("z1", "z2"))
+fit
+```
+
+### Tests
+
+The reference distributions are generated under the null hypothesis with the
+fitted heterogeneity and errors, and the whole second stage is re-estimated in
+each replicate. Use `B = 1999` in applications.
+
+```{r}
+tt <- gcb_test(fit, B = 199, seed = 1)
+tt
+```
+
+### Regions and plot
+
+```{r}
+rg <- gcb_regions(fit, B = 199, seed = 1)
+rg
+plot(fit, rg, region = "R3")
+```
+
+### Influence
+
+```{r}
+gcb_influence(fit, B_ref = 20, seed = 1)
+```
+
+### Validating the size before trusting the test
+
+The tests are approximate: they plug in \(\hat T\) and \(\hat\Omega_g\) and
+assume normality. Validate their size with your own design, with the
+generator of the test and with a non-normal one:
+
+```{r, eval = FALSE}
+gcb_simulate_tests(fit, nsim = 1000, B = 199, generator = "model")
+gcb_simulate_tests(fit, nsim = 1000, B = 199, generator = "t4-replicate")
+```
+
+## Starting from bilateral trade flows
+
+The first stage needs the package **fixest**.
+
+```{r, eval = requireNamespace("fixest", quietly = TRUE)}
+data(sim_trade)
+s1 <- gravity_by_individual(sim_trade, flow = "flow", origin = "orig",
+                            destination = "dest", year = "year",
+                            frictions = c("ldist", "lang", "fta"),
+                            group = "regime", controls = "contig")
+bt <- pairs_bootstrap(s1, sim_trade, R = 30, seed = 1)   # 199 in applications
+cnt <- support_counts(sim_trade, "orig", "dest", binary = c("lang", "fta"))
+idn <- identify_d6(s1$beta, bt$V, cnt, binary = c("lang", "fta"))
+x <- as_gcb_data(s1, bt, idn)
+fit2 <- gcb(x)
+fit2
+```
+
+The bootstrap variance usually exceeds the clustered one, because the
+clustered sandwich does not capture the estimation error of the
+destination-year fixed effects shared by the individuals of a group:
+
+```{r, eval = requireNamespace("fixest", quietly = TRUE)}
+round(cbind(bootstrap = sqrt(bt$V[, 1, 1]), clustered = sqrt(s1$V[, 1, 1])), 3)[1:6, ]
+```
+
+## Reference
+
+Freire-Cadme, C. (2026). *Biplot canónico y modelo gravitacional de comercio:
+regímenes comerciales y exportadores medidos con error* (Doctoral thesis).
